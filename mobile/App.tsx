@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -12,10 +12,12 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { AiAttachment, applyChatCommand, callDirectAi, localGoalBreakdown, localPrioritize } from './src/ai';
-import { pushSync } from './src/sync';
+import { pullSync, pushSync } from './src/sync';
 import { THEMES, WALLPAPERS } from './src/themes';
 import {
   AiProvider,
@@ -170,6 +172,94 @@ export default function App() {
     setToast(msg);
     setTimeout(() => setToast(null), 2000);
   };
+
+  const triggerPull = async () => {
+    if (!syncSettings.cloudBackupEnabled) return;
+    setSyncStatus('syncing');
+    const res = await pullSync(syncSettings);
+    if (res.ok) {
+      if (res.tasks?.length) setTasks(res.tasks);
+      if (res.goals?.length) setGoals(res.goals);
+      setSyncSettings((s) => ({ ...s, lastSyncedAt: res.serverTime || new Date().toISOString() }));
+      setSyncStatus('synced');
+      showToast(`Pulled ${res.tasks?.length ?? 0} task(s) from server`);
+    } else {
+      setSyncStatus('offline');
+    }
+  };
+
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const [savedPrefs, gKey, oKey, aKey, bTok] = await Promise.all([
+          AsyncStorage.getItem('dayflow_prefs_v1'),
+          SecureStore.getItemAsync('dayflow_google_key'),
+          SecureStore.getItemAsync('dayflow_openai_key'),
+          SecureStore.getItemAsync('dayflow_anthropic_key'),
+          SecureStore.getItemAsync('dayflow_bridge_token'),
+        ]);
+        if (savedPrefs) {
+          const p = JSON.parse(savedPrefs);
+          if (typeof p.themeId === 'number') setThemeId(p.themeId);
+          if (typeof p.wallpaperId === 'string') setWallpaperId(p.wallpaperId);
+          if (typeof p.selectedModel === 'string') setSelectedModel(p.selectedModel);
+          if (p.thinkingEffort) setThinkingEffort(p.thinkingEffort);
+          if (typeof p.bridgeUrl === 'string') setBridgeUrl(p.bridgeUrl);
+          if (p.availableModels) setAvailableModels(p.availableModels);
+          if (p.syncSettings) setSyncSettings(p.syncSettings);
+          if (Array.isArray(p.tasks)) setTasks(p.tasks);
+          if (Array.isArray(p.goals)) setGoals(p.goals);
+          if (typeof p.contextNote === 'string') setContextNote(p.contextNote);
+          if (p.activeProvider) setAiConfig((c) => ({ ...c, activeProvider: p.activeProvider }));
+        }
+        setAiConfig((c) => ({
+          ...c,
+          googleKey: gKey || '',
+          openaiKey: oKey || '',
+          anthropicKey: aKey || '',
+        }));
+        if (bTok) setBridgeToken(bTok);
+      } catch {
+        // Ignore storage read errors on first launch
+      } finally {
+        setHydrated(true);
+      }
+    })();
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const prefs = {
+      themeId,
+      wallpaperId,
+      selectedModel,
+      thinkingEffort,
+      bridgeUrl,
+      availableModels,
+      syncSettings,
+      tasks,
+      goals,
+      contextNote,
+      activeProvider: aiConfig.activeProvider,
+    };
+    AsyncStorage.setItem('dayflow_prefs_v1', JSON.stringify(prefs)).catch(() => {});
+  }, [hydrated, themeId, wallpaperId, selectedModel, thinkingEffort, bridgeUrl, availableModels, syncSettings, tasks, goals, contextNote, aiConfig.activeProvider]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    SecureStore.setItemAsync('dayflow_google_key', aiConfig.googleKey || '').catch(() => {});
+    SecureStore.setItemAsync('dayflow_openai_key', aiConfig.openaiKey || '').catch(() => {});
+    SecureStore.setItemAsync('dayflow_anthropic_key', aiConfig.anthropicKey || '').catch(() => {});
+    SecureStore.setItemAsync('dayflow_bridge_token', bridgeToken || '').catch(() => {});
+  }, [hydrated, aiConfig.googleKey, aiConfig.openaiKey, aiConfig.anthropicKey, bridgeToken]);
+
+  useEffect(() => {
+    if (syncSettings.cloudBackupEnabled) {
+      triggerPull();
+    }
+  }, [syncSettings.cloudBackupEnabled]);
 
   const triggerSync = async (nextTasks = tasks, nextGoals = goals) => {
     if (!syncSettings.cloudBackupEnabled) {
@@ -927,13 +1017,23 @@ Valid priorities: critical, high, medium, low. Valid buckets: morning, afternoon
                 />
               </View>
               {syncSettings.cloudBackupEnabled && (
-                <TextInput
-                  value={syncSettings.serverUrl}
-                  onChangeText={(serverUrl) => setSyncSettings((s) => ({ ...s, serverUrl }))}
-                  placeholder="Rust Sync URL"
-                  placeholderTextColor={theme.muted}
-                  style={[styles.input, { marginTop: 10, color: theme.text, borderColor: theme.border, backgroundColor: theme.surface2 }]}
-                />
+                <>
+                  <TextInput
+                    value={syncSettings.serverUrl}
+                    onChangeText={(serverUrl) => setSyncSettings((s) => ({ ...s, serverUrl }))}
+                    placeholder="Rust Sync URL"
+                    placeholderTextColor={theme.muted}
+                    style={[styles.input, { marginTop: 10, color: theme.text, borderColor: theme.border, backgroundColor: theme.surface2 }]}
+                  />
+                  <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}>
+                    <TouchableOpacity onPress={() => triggerSync()} style={[styles.btnSm, { flex: 1, alignItems: 'center', backgroundColor: theme.green }]}>
+                      <Text style={{ color: '#fff', fontSize: 11.5, fontWeight: '700' }}>⬆️ Push Now</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={triggerPull} style={[styles.btnSm, { flex: 1, alignItems: 'center', backgroundColor: theme.accent }]}>
+                      <Text style={{ color: '#fff', fontSize: 11.5, fontWeight: '700' }}>⬇️ Pull Tasks</Text>
+                    </TouchableOpacity>
+                  </View>
+                </>
               )}
             </View>
 
