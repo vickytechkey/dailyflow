@@ -1,0 +1,1576 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DayFlow AI — Mobile UI Prototype</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --phone-bg: #161922;
+      --surface: #1e2230;
+      --surface-2: #262b3d;
+      --border: #2e3449;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #6366f1;
+      --accent-soft: rgba(99, 102, 241, 0.16);
+      --green: #10b981;
+      --green-soft: rgba(16, 185, 129, 0.15);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.15);
+      --red: #ef4444;
+      --red-soft: rgba(239, 68, 68, 0.15);
+      --blue: #38bdf8;
+      --blue-soft: rgba(56, 189, 248, 0.15);
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top, #1d2238 0%, #0b0d13 65%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .phone-frame {
+      width: 100%;
+      max-width: 420px;
+      height: 844px;
+      max-height: 94vh;
+      background: var(--phone-bg);
+      border: 1px solid #353b52;
+      border-radius: 38px;
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .status-bar {
+      padding: 12px 22px 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .app-header {
+      padding: 6px 18px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .app-title {
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+
+    .app-subtitle {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .sync-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .sync-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    .sync-badge.synced {
+      color: var(--green);
+      border-color: rgba(16, 185, 129, 0.35);
+      background: var(--green-soft);
+    }
+
+    .sync-badge.synced .sync-dot {
+      background: var(--green);
+    }
+
+    .sync-badge.syncing {
+      color: var(--blue);
+      border-color: rgba(56, 189, 248, 0.35);
+      background: var(--blue-soft);
+    }
+
+    .sync-badge.syncing .sync-dot {
+      background: var(--blue);
+    }
+
+    .sync-badge.offline {
+      color: var(--amber);
+      border-color: rgba(245, 158, 11, 0.35);
+      background: var(--amber-soft);
+    }
+
+    .sync-badge.offline .sync-dot {
+      background: var(--amber);
+    }
+
+    .screen {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 16px 20px;
+      display: none;
+      position: relative;
+      z-index: 1;
+    }
+
+    .wallpaper-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-size: cover;
+      background-position: center;
+      opacity: 0.28;
+      transition: opacity 0.2s ease, background 0.2s ease;
+    }
+
+    .app-header,
+    .bottom-nav,
+    .status-bar {
+      position: relative;
+      z-index: 2;
+    }
+
+    .wallpaper-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 7px;
+      margin-bottom: 10px;
+    }
+
+    .wp-chip {
+      height: 46px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background-size: cover;
+      background-position: center;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 3px;
+      font-size: 9.5px;
+      font-weight: 700;
+      color: #fff;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+    }
+
+    .wp-chip.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1.5px var(--accent);
+    }
+
+    .screen.active {
+      display: block;
+    }
+
+    .screen::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .screen::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 4px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .theme-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+      max-height: 290px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .theme-chip {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 8px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .theme-chip.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    .theme-swatch {
+      width: 18px;
+      height: 18px;
+      border-radius: 6px;
+      border: 1px solid rgba(128, 128, 128, 0.35);
+      flex-shrink: 0;
+    }
+
+    .context-banner {
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.16), rgba(56, 189, 248, 0.08));
+      border: 1px solid rgba(99, 102, 241, 0.35);
+      border-radius: var(--radius);
+      padding: 11px 12px;
+      margin-bottom: 12px;
+    }
+
+    .context-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 600;
+      color: #a5b4fc;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+    }
+
+    .context-input {
+      width: 100%;
+      background: rgba(0, 0, 0, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 12.5px;
+      padding: 7px 9px;
+      outline: none;
+    }
+
+    .capacity-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .progress-bar {
+      height: 7px;
+      background: var(--surface-2);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), #818cf8);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    .progress-fill.over {
+      background: var(--red);
+    }
+
+    .quick-add {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .input {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      color: var(--text);
+      padding: 10px 12px;
+      font-size: 13.5px;
+      outline: none;
+    }
+
+    .input:focus {
+      border-color: var(--accent);
+    }
+
+    textarea.input {
+      width: 100%;
+      resize: vertical;
+      min-height: 62px;
+      font-family: inherit;
+    }
+
+    .btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 11px;
+      padding: 9px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .btn-sm {
+      padding: 5px 9px;
+      font-size: 11.5px;
+      border-radius: 8px;
+    }
+
+    .btn-ghost {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-danger {
+      background: var(--red-soft);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+
+    .btn-green {
+      background: var(--green-soft);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .tiny-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 12px;
+      cursor: pointer;
+    }
+
+    .bucket-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin: 12px 0 7px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .task-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 11px;
+      margin-bottom: 8px;
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+    }
+
+    .task-card.done {
+      opacity: 0.58;
+    }
+
+    .task-card.done .task-title {
+      text-decoration: line-through;
+    }
+
+    .check-btn {
+      width: 21px;
+      height: 21px;
+      border-radius: 7px;
+      border: 2px solid #4b5563;
+      background: transparent;
+      color: #fff;
+      font-size: 12px;
+      cursor: pointer;
+      flex-shrink: 0;
+      margin-top: 2px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .check-btn.checked {
+      background: var(--green);
+      border-color: var(--green);
+    }
+
+    .task-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .task-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      line-height: 1.3;
+    }
+
+    .task-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 6px;
+      align-items: center;
+    }
+
+    .pill {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+    }
+
+    .p-critical {
+      background: var(--red-soft);
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.3);
+    }
+
+    .p-high {
+      background: var(--amber-soft);
+      color: #fcd34d;
+      border-color: rgba(245, 158, 11, 0.3);
+    }
+
+    .p-medium {
+      background: var(--blue-soft);
+      color: #7dd3fc;
+      border-color: rgba(56, 189, 248, 0.3);
+    }
+
+    .p-low {
+      background: var(--surface-2);
+      color: var(--muted);
+      border-color: var(--border);
+    }
+
+    .p-slip {
+      background: rgba(239, 68, 68, 0.12);
+      color: #fda4af;
+    }
+
+    .p-goal {
+      background: var(--accent-soft);
+      color: #c7d2fe;
+    }
+
+    .p-time {
+      background: var(--surface-2);
+      color: var(--muted);
+    }
+
+    .task-reason {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 5px;
+      line-height: 1.35;
+    }
+
+    .task-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .icon-btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 7px;
+      width: 24px;
+      height: 22px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .icon-btn:hover {
+      color: var(--text);
+      border-color: #4b5563;
+    }
+
+    /* Chat */
+    .chat-wrap {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+
+    .chat-list {
+      flex: 1;
+      overflow-y: auto;
+      padding-bottom: 10px;
+    }
+
+    .msg {
+      max-width: 88%;
+      padding: 10px 12px;
+      border-radius: 14px;
+      font-size: 13px;
+      line-height: 1.4;
+      margin-bottom: 10px;
+    }
+
+    .msg.user {
+      background: var(--accent);
+      color: #fff;
+      margin-left: auto;
+      border-bottom-right-radius: 4px;
+    }
+
+    .msg.ai {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+
+    .receipt {
+      margin-top: 8px;
+      padding: 8px 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 11.5px;
+    }
+
+    .chip-row {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+    }
+
+    .chip {
+      white-space: nowrap;
+      font-size: 11.5px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: #c7d2fe;
+      padding: 6px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    /* Bottom Nav */
+    .bottom-nav {
+      border-top: 1px solid var(--border);
+      background: #131620;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      padding: 8px 6px 14px;
+      gap: 2px;
+    }
+
+    .nav-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 10.5px;
+      font-weight: 600;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      padding: 6px 2px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    .nav-btn .ico {
+      font-size: 17px;
+    }
+
+    .nav-btn.active {
+      color: #a5b4fc;
+      background: var(--accent-soft);
+    }
+
+    /* Switch */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 42px;
+      height: 24px;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background: #374151;
+      border-radius: 999px;
+      transition: 0.2s;
+    }
+
+    .slider:before {
+      content: "";
+      position: absolute;
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      bottom: 3px;
+      background: white;
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+
+    input:checked+.slider {
+      background: var(--green);
+    }
+
+    input:checked+.slider:before {
+      transform: translateX(18px);
+    }
+
+    .toast {
+      position: absolute;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #111827;
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 20;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .section-h {
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .stat-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .stat-num {
+      font-size: 22px;
+      font-weight: 800;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="phone-frame">
+    <div class="wallpaper-layer" id="wallpaperLayer"></div>
+    <div class="status-bar">
+      <span>9:41</span>
+      <span>DayFlow AI Prototype</span>
+      <span>5G • 92%</span>
+    </div>
+
+    <div class="app-header">
+      <div>
+        <div class="app-title" id="headerTitle">Today</div>
+        <div class="app-subtitle" id="headerSub">Wed, Dec 30 • Local-first</div>
+      </div>
+      <button class="sync-badge" id="syncBadge" onclick="handleSyncBadgeClick()" title="Tap to sync or open Settings">
+        <span class="sync-dot"></span>
+        <span id="syncText">Local Only</span>
+      </button>
+    </div>
+
+    <!-- TODAY SCREEN -->
+    <div class="screen active" id="screen-today">
+      <div class="context-banner">
+        <div class="context-top">
+          <span>Today's Context / Situation</span>
+          <span id="availHoursLabel">8h available</span>
+        </div>
+        <input class="context-input" id="contextNote" value="Deep work morning, 2 afternoon meetings, medium energy"
+          onchange="markDirty()" />
+      </div>
+
+      <div class="card">
+        <div class="capacity-row">
+          <span>Planned capacity</span>
+          <strong id="capacityText">0h / 8h</strong>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="capacityBar" style="width: 0%"></div>
+        </div>
+        <div id="overloadAlert"
+          style="display:none;margin-top:8px;padding:7px 9px;border-radius:9px;font-size:11.5px;line-height:1.35;">
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="margin-bottom:6px;">
+          <strong style="font-size:12.5px;">🎯 Top 3 Daily Focus</strong>
+          <span class="pill p-goal" id="consistencyBadge">Consistency: 4/5 days</span>
+        </div>
+        <div id="top3List" class="muted" style="font-size:12px;line-height:1.5;"></div>
+      </div>
+
+      <div class="quick-add">
+        <input class="input" id="newTaskInput" placeholder="Add a task for today..."
+          onkeydown="if(event.key==='Enter') addTask()" />
+        <button class="btn" onclick="addTask()">Add</button>
+      </div>
+      <div class="row" style="margin-bottom:10px;flex-wrap:wrap;gap:6px;">
+        <button class="btn btn-sm btn-ghost" onclick="addBreak()">☕ + Break (15m)</button>
+        <select class="input" id="recurSelect" style="flex:0 0 auto;padding:5px 8px;font-size:11.5px;">
+          <option value="none">One-time</option>
+          <option value="daily">🔁 Daily</option>
+          <option value="weekdays">🔁 Weekdays</option>
+          <option value="weekly">🔁 Weekly</option>
+        </select>
+        <label class="tiny-toggle" style="margin-bottom:0;">
+          <input type="checkbox" id="autoPrioritize" checked />
+          <span>✨ AI Prioritize</span>
+        </label>
+      </div>
+
+      <div id="tasksContainer"></div>
+
+      <div class="card" style="margin-top:14px;">
+        <div class="row" style="margin-bottom:6px;">
+          <strong style="font-size:13px;">🌙 Evening Wind-Down Summary</strong>
+          <span class="pill p-time" id="windDownStats">0 done</span>
+        </div>
+        <div class="muted" id="windDownText" style="font-size:12px;line-height:1.45;"></div>
+      </div>
+    </div>
+
+    <!-- GOALS SCREEN -->
+    <div class="screen" id="screen-goals">
+      <div class="card">
+        <div class="section-h">Tell AI Your Goal</div>
+        <p class="muted" style="margin-bottom:8px;">AI suggests prioritized tasks tailored to your current situation.
+        </p>
+        <input class="input" id="goalTitle" style="width:100%;margin-bottom:8px;"
+          placeholder="e.g. Ship MVP authentication flow" />
+        <textarea class="input" id="goalSituation"
+          placeholder="Situation / constraints (e.g. only 2 hours free today, backend API ready)"></textarea>
+        <button class="btn" style="width:100%;margin-top:9px;" onclick="generateGoalTasks()">✨ Suggest Tasks with
+          AI</button>
+      </div>
+
+      <div id="goalPreview"></div>
+
+      <div class="bucket-title"><span>Active Goals</span></div>
+      <div id="activeGoalsList"></div>
+    </div>
+
+    <!-- REVIEW SCREEN -->
+    <div class="screen" id="screen-review">
+      <div class="stat-grid">
+        <div class="stat-box">
+          <div class="stat-num" style="color:var(--green)">3</div>
+          <div class="muted">Completed Yesterday</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" style="color:var(--amber)" id="unfinishedCount">2</div>
+          <div class="muted">Unfinished / Rolled Over</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-h">AI Morning Review</div>
+        <p class="muted">Based on yesterday's planned vs. completed tasks, here are suggested actions for today:</p>
+      </div>
+
+      <div id="reviewList"></div>
+      <button class="btn" style="width:100%;margin-top:6px;" onclick="applyReviewSuggestions()">Apply Selected to
+        Today</button>
+    </div>
+
+    <!-- CHAT SCREEN -->
+    <div class="screen" id="screen-chat">
+      <div class="chat-wrap">
+        <div class="row" style="margin-bottom:8px;">
+          <span class="muted">Local AI Provider:</span>
+          <span class="pill p-goal" id="chatProviderPill">Google Gemini</span>
+        </div>
+
+        <div class="chat-list" id="chatList"></div>
+
+        <div class="chip-row">
+          <button class="chip" onclick="sendQuickChat('Reorder by priority')">Reorder by priority</button>
+          <button class="chip" onclick="sendQuickChat('Mark prepare standup done')">Mark standup done</button>
+          <button class="chip" onclick="sendQuickChat('Schedule Rust sync API to morning')">Schedule API to
+            morning</button>
+          <button class="chip" onclick="sendQuickChat('Delete old invoice draft')">Soft-delete invoice</button>
+        </div>
+
+        <div class="quick-add" style="margin-bottom:0;">
+          <input class="input" id="chatInput" placeholder="Schedule, reorder, mark status..."
+            onkeydown="if(event.key==='Enter') sendChat()" />
+          <button class="btn" onclick="sendChat()">Send</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SETTINGS SCREEN -->
+    <div class="screen" id="screen-settings">
+      <div class="card">
+        <div class="row" style="margin-bottom:8px;">
+          <div>
+            <div class="section-h" style="margin-bottom:2px;">Cloud Backup (Rust Backend)</div>
+            <div class="muted">Off = 100% local only. Never sends AI keys.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="cloudToggle" onchange="toggleCloudBackup(this.checked)" />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div id="cloudDetails" style="display:none;margin-top:10px;">
+          <input class="input" style="width:100%;margin-bottom:8px;" value="https://sync.yourserver.com"
+            placeholder="Rust Sync Server URL" />
+          <div class="row">
+            <button class="btn btn-sm btn-green" style="flex:1;" onclick="syncNow()">Sync Now</button>
+            <button class="btn btn-sm btn-ghost" style="flex:1;" onclick="restoreFromCloud()">Restore from
+              Cloud</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-h">Color Theme (20 Psychology Palettes)</div>
+        <p class="muted" style="margin-bottom:8px;">Tap any theme to preview it live across the entire app.</p>
+        <div class="theme-grid" id="themeGrid"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-h">App Wallpaper</div>
+        <p class="muted" style="margin-bottom:8px;">Pick a subtle built-in background or upload your own image.</p>
+        <div class="wallpaper-grid" id="wallpaperGrid"></div>
+        <div class="row" style="margin-top:6px;">
+          <label class="btn btn-sm btn-ghost" style="cursor:pointer;">
+            Upload Image
+            <input type="file" accept="image/*" style="display:none;" onchange="handleWallpaperUpload(event)" />
+          </label>
+          <div style="flex:1;display:flex;align-items:center;gap:6px;">
+            <span class="muted" style="font-size:11px;">Opacity</span>
+            <input type="range" min="0" max="80" value="28" style="flex:1;" oninput="setWallpaperOpacity(this.value)" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-h">Local AI Providers</div>
+        <p class="muted" style="margin-bottom:10px;">Auth/keys stay in device SecureStore — never uploaded to the
+          backend.</p>
+        <div id="providerList"></div>
+      </div>
+
+      <div class="card">
+        <div class="row">
+          <div>
+            <div class="section-h" style="margin-bottom:2px;">Soft-Deleted Tasks (Trash)</div>
+            <div class="muted" id="trashCount">0 deleted items (recoverable)</div>
+          </div>
+          <button class="btn btn-sm btn-ghost" onclick="restoreAllTrash()">Restore All</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <div class="bottom-nav">
+      <button class="nav-btn active" data-tab="today" onclick="switchTab('today')"><span
+          class="ico">📅</span>Today</button>
+      <button class="nav-btn" data-tab="goals" onclick="switchTab('goals')"><span class="ico">🎯</span>Goals</button>
+      <button class="nav-btn" data-tab="review" onclick="switchTab('review')"><span class="ico">🔄</span>Review</button>
+      <button class="nav-btn" data-tab="chat" onclick="switchTab('chat')"><span class="ico">💬</span>Chat</button>
+      <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')"><span
+          class="ico">⚙️</span>Settings</button>
+    </div>
+  </div>
+
+  <script>
+    let cloudBackupEnabled = false;
+    let pendingSyncCount = 0;
+    let activeProvider = 'Google Gemini';
+    let availableHours = 8;
+
+    let goals = [
+      { id: 'g1', title: 'Launch DayFlow MVP', done: 2, total: 5 },
+      { id: 'g2', title: 'Rust Sync API v1', done: 1, total: 3 }
+    ];
+
+    let tasks = [
+      { id: 't1', title: 'Design Rust sync push/pull API', bucket: 'morning', priority: 'critical', reason: 'Unblocks cloud backup & restore', mins: 90, status: 'todo', rollover: 0, goal: 'Rust Sync API v1', deletedAt: null },
+      { id: 't2', title: 'Prepare standup notes', bucket: 'morning', priority: 'high', reason: 'Time-sensitive before 10:30 AM call', mins: 20, status: 'todo', rollover: 1, goal: '', deletedAt: null },
+      { id: 't3', title: 'Review yesterday rollover tasks', bucket: 'afternoon', priority: 'medium', reason: 'Keep plan realistic for today', mins: 30, status: 'todo', rollover: 0, goal: 'Launch DayFlow MVP', deletedAt: null },
+      { id: 't4', title: 'Clean up old invoice draft', bucket: 'evening', priority: 'low', reason: 'Can slip if energy is low', mins: 15, status: 'todo', rollover: 2, goal: '', deletedAt: null }
+    ];
+
+    let reviewItems = [
+      { id: 'r1', title: 'Write SQLite tombstone migration', slipped: 2, suggestion: 'Carry over to Morning (high impact)', checked: true, mins: 45, priority: 'high' },
+      { id: 'r2', title: 'Research push notification pricing', slipped: 3, suggestion: 'Defer to next week (low urgency)', checked: false, mins: 25, priority: 'low' }
+    ];
+
+    let generatedGoalTasks = [];
+    let chatMessages = [
+      { role: 'ai', text: 'Hi! Tell me to schedule, reorder, mark tasks done, or soft-delete them. Every change includes a 1-click Undo receipt.' }
+    ];
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function updateSyncBadge(state) {
+      const badge = document.getElementById('syncBadge');
+      const txt = document.getElementById('syncText');
+      badge.className = 'sync-badge';
+      if (!cloudBackupEnabled) {
+        txt.textContent = 'Local Only';
+        return;
+      }
+      if (state === 'syncing') {
+        badge.classList.add('syncing');
+        txt.textContent = 'Syncing...';
+      } else if (pendingSyncCount > 0) {
+        badge.classList.add('offline');
+        txt.textContent = `Pending (${pendingSyncCount})`;
+      } else {
+        badge.classList.add('synced');
+        txt.textContent = 'Synced';
+      }
+    }
+
+    function markDirty() {
+      if (!cloudBackupEnabled) return updateSyncBadge();
+      pendingSyncCount++;
+      updateSyncBadge('syncing');
+      setTimeout(() => {
+        pendingSyncCount = 0;
+        updateSyncBadge('synced');
+      }, 650);
+    }
+
+    function handleSyncBadgeClick() {
+      if (!cloudBackupEnabled) switchTab('settings');
+      else syncNow();
+    }
+
+    function toggleCloudBackup(on) {
+      cloudBackupEnabled = on;
+      document.getElementById('cloudDetails').style.display = on ? 'block' : 'none';
+      if (on) {
+        syncNow();
+        showToast('Cloud Backup enabled');
+      } else {
+        pendingSyncCount = 0;
+        updateSyncBadge();
+        showToast('Switched to Local Only');
+      }
+    }
+
+    function syncNow() {
+      if (!cloudBackupEnabled) return;
+      updateSyncBadge('syncing');
+      setTimeout(() => {
+        pendingSyncCount = 0;
+        updateSyncBadge('synced');
+        showToast('Synced to Rust backend');
+      }, 700);
+    }
+
+    function restoreFromCloud() {
+      updateSyncBadge('syncing');
+      setTimeout(() => {
+        updateSyncBadge('synced');
+        showToast('Snapshot restored from cloud');
+      }, 800);
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById('screen-' + tab).classList.add('active');
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      const titles = { today: 'Today', goals: 'Goals', review: 'Morning Review', chat: 'AI Chat', settings: 'Settings' };
+      document.getElementById('headerTitle').textContent = titles[tab];
+      if (tab === 'settings') renderSettings();
+      if (tab === 'goals') renderGoals();
+      if (tab === 'review') renderReview();
+      if (tab === 'chat') renderChat();
+    }
+
+    function inferPriority(title) {
+      const t = title.toLowerCase();
+      if (/urgent|critical|deadline|bug|fix|ship|api|launch/.test(t)) return { p: 'critical', r: 'High urgency/impact keyword detected', m: 60, b: 'morning' };
+      if (/review|call|meeting|standup|plan|design/.test(t)) return { p: 'high', r: 'Needs attention today', m: 30, b: 'morning' };
+      if (/clean|draft|later|read|organize/.test(t)) return { p: 'low', r: 'Flexible task, fits evening', m: 15, b: 'evening' };
+      return { p: 'medium', r: 'Balanced priority for today', m: 30, b: 'afternoon' };
+    }
+
+    function addBreak() {
+      tasks.push({
+        id: 'b' + Date.now(),
+        title: '☕ Short Break / Recharge',
+        bucket: 'afternoon',
+        priority: 'low',
+        reason: 'Recovery block between tasks',
+        mins: 15,
+        status: 'todo',
+        rollover: 0,
+        goal: '',
+        recur: 'none',
+        isBreak: true,
+        deletedAt: null
+      });
+      renderTasks();
+      markDirty();
+      showToast('Added 15m break');
+    }
+
+    function splitTask(id) {
+      const idx = tasks.findIndex(x => x.id === id);
+      if (idx < 0) return;
+      const orig = tasks[idx];
+      const half = Math.max(10, Math.round(orig.mins / 2));
+      const p1 = { ...orig, id: 't' + Date.now() + 'a', title: orig.title + ' (Step 1: Start)', mins: half, rollover: 0, reason: 'Auto-split first tiny step' };
+      const p2 = { ...orig, id: 't' + Date.now() + 'b', title: orig.title + ' (Step 2: Finish)', mins: half, rollover: 0, reason: 'Auto-split follow-through' };
+      tasks.splice(idx, 1, p1, p2);
+      renderTasks();
+      markDirty();
+      showToast('Split into 2 smaller steps');
+    }
+
+    function addTask() {
+      const input = document.getElementById('newTaskInput');
+      const title = input.value.trim();
+      if (!title) return;
+      const auto = document.getElementById('autoPrioritize').checked;
+      const recur = document.getElementById('recurSelect') ? document.getElementById('recurSelect').value : 'none';
+      const ai = auto ? inferPriority(title) : { p: 'medium', r: 'Added manually', m: 30, b: 'afternoon' };
+      tasks.push({
+        id: 't' + Date.now(),
+        title,
+        bucket: ai.b,
+        priority: ai.p,
+        reason: auto ? 'AI: ' + ai.r : ai.r,
+        mins: ai.m,
+        status: 'todo',
+        rollover: 0,
+        goal: '',
+        recur,
+        deletedAt: null
+      });
+      input.value = '';
+      renderTasks();
+      markDirty();
+      showToast(auto ? `Added (${ai.p} priority)` : 'Task added');
+    }
+
+    function toggleTask(id) {
+      const t = tasks.find(x => x.id === id);
+      if (!t) return;
+      t.status = t.status === 'done' ? 'todo' : 'done';
+      renderTasks();
+      markDirty();
+    }
+
+    function softDeleteTask(id) {
+      const t = tasks.find(x => x.id === id);
+      if (!t) return;
+      t.deletedAt = new Date().toISOString();
+      renderTasks();
+      renderSettings();
+      markDirty();
+      showToast('Moved to Trash (soft deleted)');
+    }
+
+    function restoreAllTrash() {
+      let n = 0;
+      tasks.forEach(t => { if (t.deletedAt) { t.deletedAt = null; n++; } });
+      renderTasks();
+      renderSettings();
+      if (n) markDirty();
+      showToast(n ? `Restored ${n} task(s)` : 'Trash is empty');
+    }
+
+    function moveTask(id, dir) {
+      const idx = tasks.findIndex(x => x.id === id && !x.deletedAt);
+      if (idx < 0) return;
+      const swap = idx + dir;
+      if (swap < 0 || swap >= tasks.length) return;
+      [tasks[idx], tasks[swap]] = [tasks[swap], tasks[idx]];
+      renderTasks();
+      markDirty();
+    }
+
+    function renderTasks() {
+      const active = tasks.filter(t => !t.deletedAt);
+      const top3El = document.getElementById('top3List');
+      if (top3El) {
+        const order = { critical: 0, high: 1, medium: 2, low: 3 };
+        const top3 = active.filter(t => !t.isBreak).sort((a, b) => order[a.priority] - order[b.priority]).slice(0, 3);
+        top3El.innerHTML = top3.length
+          ? top3.map((t, i) => `<div>${i + 1}. <strong>${t.title}</strong> (${t.priority})</div>`).join('')
+          : 'No focus tasks yet.';
+      }
+      const doneCount = active.filter(t => t.status === 'done' && !t.isBreak).length;
+      const openCount = active.filter(t => t.status !== 'done' && !t.isBreak).length;
+      const wdStats = document.getElementById('windDownStats');
+      const wdText = document.getElementById('windDownText');
+      if (wdStats) wdStats.textContent = `${doneCount} done • ${openCount} open`;
+      if (wdText) {
+        wdText.innerHTML = doneCount > 0
+          ? `Great progress — you completed <strong>${doneCount}</strong> task(s) today! Close remaining <strong>${openCount}</strong> open loop(s) in Review before resting.`
+          : `When you wrap up, your completed wins will be celebrated here and remaining <strong>${openCount}</strong> task(s) can be cleanly deferred.`;
+      }
+      const totalMins = active.reduce((s, t) => s + t.mins, 0);
+      const hrs = (totalMins / 60).toFixed(1);
+      // Historical average from previous days' planned vs completed (sample: 4.5h / 8h = 56%)
+      const realisticAvgHrs = 4.5;
+      const pct = Math.min(100, (totalMins / (availableHours * 60)) * 100);
+      document.getElementById('capacityText').textContent = `${hrs}h / ${availableHours}h (avg ${realisticAvgHrs}h done)`;
+      const bar = document.getElementById('capacityBar');
+      bar.style.width = pct + '%';
+      bar.classList.toggle('over', Number(hrs) > realisticAvgHrs);
+
+      const alertEl = document.getElementById('overloadAlert');
+      if (alertEl) {
+        if (Number(hrs) > availableHours) {
+          alertEl.style.display = 'block';
+          alertEl.style.background = 'var(--red-soft)';
+          alertEl.style.color = '#fca5a5';
+          alertEl.innerHTML = `⚠️ <strong>Overloaded:</strong> Planned <strong>${hrs}h</strong> exceeds your ${availableHours}h day and your recent avg (<strong>${realisticAvgHrs}h</strong> completed). Defer 1–2 low-priority tasks.`;
+        } else if (Number(hrs) > realisticAvgHrs) {
+          alertEl.style.display = 'block';
+          alertEl.style.background = 'var(--amber-soft)';
+          alertEl.style.color = '#fcd34d';
+          alertEl.innerHTML = `💡 <strong>Heads up:</strong> Based on previous days, you usually complete <strong>~${realisticAvgHrs}h/day</strong>. Planning <strong>${hrs}h</strong> may feel stretched.`;
+        } else {
+          alertEl.style.display = 'block';
+          alertEl.style.background = 'var(--green-soft)';
+          alertEl.style.color = '#6ee7b7';
+          alertEl.innerHTML = `✅ <strong>Realistic plan:</strong> Within your typical pace (<strong>${realisticAvgHrs}h/day</strong> completed).`;
+        }
+      }
+
+      const container = document.getElementById('tasksContainer');
+      const buckets = ['morning', 'afternoon', 'evening'];
+      const labels = { morning: '☀️ Morning', afternoon: '🌤 Afternoon', evening: '🌙 Evening' };
+
+      container.innerHTML = buckets.map(b => {
+        const list = active.filter(t => t.bucket === b);
+        if (!list.length) return '';
+        return `
+          <div class="bucket-title"><span>${labels[b]}</span><span>${list.length}</span></div>
+          ${list.map(t => `
+            <div class="task-card ${t.status === 'done' ? 'done' : ''}">
+              <button class="check-btn ${t.status === 'done' ? 'checked' : ''}" onclick="toggleTask('${t.id}')">${t.status === 'done' ? '✓' : ''}</button>
+              <div class="task-body">
+                <div class="task-title">${t.title}</div>
+                <div class="task-meta">
+                  <span class="pill p-${t.priority}">${t.priority}</span>
+                  <span class="pill p-time">${t.mins}m</span>
+                  ${t.rollover > 0 ? `<span class="pill p-slip">Slipped ${t.rollover}d</span>` : ''}
+                  ${t.rollover >= 2 ? `<button class="btn btn-sm btn-ghost" style="padding:2px 7px;font-size:10px;" onclick="splitTask('${t.id}')">✂️ Split</button>` : ''}
+                  ${t.recur && t.recur !== 'none' ? `<span class="pill p-time">🔁 ${t.recur}</span>` : ''}
+                  ${t.goal ? `<span class="pill p-goal">${t.goal}</span>` : ''}
+                </div>
+                ${t.reason ? `<div class="task-reason">${t.reason}</div>` : ''}
+              </div>
+              <div class="task-actions">
+                <button class="icon-btn" onclick="moveTask('${t.id}', -1)" title="Move up">↑</button>
+                <button class="icon-btn" onclick="moveTask('${t.id}', 1)" title="Move down">↓</button>
+                <button class="icon-btn" onclick="softDeleteTask('${t.id}')" title="Soft delete">🗑</button>
+              </div>
+            </div>
+          `).join('')}
+        `;
+      }).join('');
+    }
+
+    function generateGoalTasks() {
+      const title = document.getElementById('goalTitle').value.trim() || 'Ship MVP Auth';
+      generatedGoalTasks = [
+        { title: `Define schema for ${title}`, priority: 'critical', mins: 30, bucket: 'morning', checked: true },
+        { title: `Implement core flow for ${title}`, priority: 'high', mins: 60, bucket: 'afternoon', checked: true },
+        { title: `Verify edge cases for ${title}`, priority: 'medium', mins: 25, bucket: 'evening', checked: true }
+      ];
+      renderGoals();
+      showToast('AI generated 3 tasks');
+    }
+
+    function addGeneratedGoalTasks() {
+      const gTitle = document.getElementById('goalTitle').value.trim() || 'Ship MVP Auth';
+      const chosen = generatedGoalTasks.filter(x => x.checked);
+      if (!chosen.length) return;
+      chosen.forEach(x => {
+        tasks.push({ id: 't' + Date.now() + Math.random(), title: x.title, bucket: x.bucket, priority: x.priority, reason: 'Generated from goal', mins: x.mins, status: 'todo', rollover: 0, goal: gTitle, deletedAt: null });
+      });
+      goals.push({ id: 'g' + Date.now(), title: gTitle, done: 0, total: chosen.length });
+      generatedGoalTasks = [];
+      renderGoals();
+      renderTasks();
+      markDirty();
+      showToast(`Added ${chosen.length} tasks to Today`);
+    }
+
+    function renderGoals() {
+      const prev = document.getElementById('goalPreview');
+      if (generatedGoalTasks.length) {
+        prev.innerHTML = `<div class="card">
+          <div class="section-h">Suggested Tasks</div>
+          ${generatedGoalTasks.map((g, i) => `
+            <label class="row" style="margin-bottom:8px;cursor:pointer;font-size:13px;">
+              <span><input type="checkbox" ${g.checked ? 'checked' : ''} onchange="generatedGoalTasks[${i}].checked=this.checked" /> ${g.title}</span>
+              <span class="pill p-${g.priority}">${g.priority}</span>
+            </label>
+          `).join('')}
+          <button class="btn btn-sm" style="width:100%;" onclick="addGeneratedGoalTasks()">Add Selected to Today</button>
+        </div>`;
+      } else {
+        prev.innerHTML = '';
+      }
+
+      document.getElementById('activeGoalsList').innerHTML = goals.map(g => {
+        const pct = Math.round((g.done / Math.max(1, g.total)) * 100);
+        return `<div class="card">
+          <div class="row" style="margin-bottom:6px;"><strong style="font-size:13.5px;">${g.title}</strong><span class="muted">${g.done}/${g.total}</span></div>
+          <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+        </div>`;
+      }).join('');
+    }
+
+    function renderReview() {
+      document.getElementById('unfinishedCount').textContent = reviewItems.length;
+      document.getElementById('reviewList').innerHTML = reviewItems.map((r, i) => `
+        <div class="card">
+          <label class="row" style="cursor:pointer;">
+            <div>
+              <div class="task-title"><input type="checkbox" ${r.checked ? 'checked' : ''} onchange="reviewItems[${i}].checked=this.checked" /> ${r.title}</div>
+              <div class="task-meta">
+                <span class="pill p-slip">Slipped ${r.slipped}d</span>
+                <span class="pill p-${r.priority}">${r.priority}</span>
+                <span class="muted">${r.suggestion}</span>
+              </div>
+            </div>
+          </label>
+        </div>
+      `).join('');
+    }
+
+    function applyReviewSuggestions() {
+      const chosen = reviewItems.filter(r => r.checked);
+      if (!chosen.length) return showToast('Select at least one item');
+      chosen.forEach(r => {
+        tasks.push({ id: 't' + Date.now() + Math.random(), title: r.title, bucket: 'morning', priority: r.priority, reason: 'Carried over from yesterday review', mins: r.mins, status: 'todo', rollover: r.slipped, goal: '', deletedAt: null });
+      });
+      reviewItems = reviewItems.filter(r => !r.checked);
+      renderReview();
+      renderTasks();
+      markDirty();
+      showToast(`Applied ${chosen.length} suggestion(s)`);
+    }
+
+    function snapshotTasks() { return JSON.parse(JSON.stringify(tasks)); }
+
+    function sendQuickChat(text) {
+      document.getElementById('chatInput').value = text;
+      sendChat();
+    }
+
+    function sendChat() {
+      const input = document.getElementById('chatInput');
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+      chatMessages.push({ role: 'user', text });
+
+      const before = snapshotTasks();
+      const lower = text.toLowerCase();
+      let reply = 'Done! I updated your plan.';
+      let receipt = null;
+
+      if (lower.includes('reorder')) {
+        const order = { critical: 0, high: 1, medium: 2, low: 3 };
+        tasks.sort((a, b) => order[a.priority] - order[b.priority]);
+        reply = 'I reordered your tasks by priority (critical → low).';
+        receipt = { label: 'Reordered tasks by priority', before };
+      } else if (lower.includes('done') || lower.includes('mark')) {
+        const t = tasks.find(x => !x.deletedAt && x.status !== 'done');
+        if (t) {
+          t.status = 'done';
+          reply = `Marked "${t.title}" as done.`;
+          receipt = { label: `Completed: ${t.title}`, before };
+        }
+      } else if (lower.includes('delete')) {
+        const t = tasks.find(x => !x.deletedAt && x.title.toLowerCase().includes('invoice')) || tasks.find(x => !x.deletedAt);
+        if (t) {
+          t.deletedAt = new Date().toISOString();
+          reply = `Soft-deleted "${t.title}" (you can restore it from Trash).`;
+          receipt = { label: `Soft-deleted: ${t.title}`, before };
+        }
+      } else if (lower.includes('morning') || lower.includes('afternoon') || lower.includes('evening')) {
+        const b = lower.includes('morning') ? 'morning' : lower.includes('evening') ? 'evening' : 'afternoon';
+        const t = tasks.find(x => !x.deletedAt);
+        if (t) {
+          t.bucket = b;
+          reply = `Scheduled "${t.title}" to ${b}.`;
+          receipt = { label: `Moved to ${b}: ${t.title}`, before };
+        }
+      } else {
+        tasks.push({ id: 't' + Date.now(), title: text, bucket: 'afternoon', priority: 'medium', reason: 'Added via AI Chat', mins: 30, status: 'todo', rollover: 0, goal: '', deletedAt: null });
+        reply = `Added "${text}" to your afternoon plan.`;
+        receipt = { label: `Created: ${text}`, before };
+      }
+
+      chatMessages.push({ role: 'ai', text: reply, receipt });
+      renderTasks();
+      renderChat();
+      markDirty();
+    }
+
+    function undoChatAction(msgIndex) {
+      const m = chatMessages[msgIndex];
+      if (!m || !m.receipt || m.receipt.undone) return;
+      tasks = m.receipt.before;
+      m.receipt.undone = true;
+      renderTasks();
+      renderChat();
+      markDirty();
+      showToast('Reverted change');
+    }
+
+    function renderChat() {
+      document.getElementById('chatProviderPill').textContent = activeProvider;
+      const list = document.getElementById('chatList');
+      list.innerHTML = chatMessages.map((m, i) => `
+        <div class="msg ${m.role}">
+          <div>${m.text}</div>
+          ${m.receipt ? `
+            <div class="receipt">
+              <span>${m.receipt.undone ? '↩️ Undone' : '✅ ' + m.receipt.label}</span>
+              ${m.receipt.undone ? '' : `<button class="btn btn-sm btn-ghost" onclick="undoChatAction(${i})">Undo</button>`}
+            </div>
+          ` : ''}
+        </div>
+      `).join('');
+      list.scrollTop = list.scrollHeight;
+    }
+
+    const themes = [
+      { id: 1, name: '1. Calm Linen', mode: 'light', bg: '#F7F5F2', phone: '#F7F5F2', surface: '#FFFFFF', surface2: '#EFECE6', border: '#DFD9CE', text: '#1F2937', muted: '#6B7280', accent: '#3B5BDB', green: '#12B886' },
+      { id: 2, name: '2. Sage Morning', mode: 'light', bg: '#F4F7F4', phone: '#F4F7F4', surface: '#FFFFFF', surface2: '#E6EFE7', border: '#D1E0D4', text: '#1B2A22', muted: '#526A5B', accent: '#2F6F4E', green: '#40916C' },
+      { id: 3, name: '3. Nordic Sky', mode: 'light', bg: '#F3F6FA', phone: '#F3F6FA', surface: '#FFFFFF', surface2: '#E5ECF5', border: '#CBD5E1', text: '#0F172A', muted: '#64748B', accent: '#2563EB', green: '#0D9488' },
+      { id: 4, name: '4. Warm Paper', mode: 'light', bg: '#FBF8F3', phone: '#FBF8F3', surface: '#FFFFFF', surface2: '#F2ECE2', border: '#E4DACB', text: '#292524', muted: '#78716C', accent: '#C2410C', green: '#15803D' },
+      { id: 5, name: '5. Lavender Mist', mode: 'light', bg: '#F6F4FA', phone: '#F6F4FA', surface: '#FFFFFF', surface2: '#ECE8F5', border: '#D8D0EB', text: '#1E1B4B', muted: '#6B6889', accent: '#6D28D9', green: '#10B981' },
+      { id: 6, name: '6. Ocean Breeze', mode: 'light', bg: '#F0F8FA', phone: '#F0F8FA', surface: '#FFFFFF', surface2: '#E0F0F5', border: '#C2DCE6', text: '#0C2233', muted: '#4F6E82', accent: '#0369A1', green: '#059669' },
+      { id: 7, name: '7. Minimal Slate', mode: 'light', bg: '#F8FAFC', phone: '#F8FAFC', surface: '#FFFFFF', surface2: '#EEF2F6', border: '#D9E0E8', text: '#0F172A', muted: '#64748B', accent: '#334155', green: '#16A34A' },
+      { id: 8, name: '8. Honey & Espresso', mode: 'light', bg: '#FAF6F0', phone: '#FAF6F0', surface: '#FFFFFF', surface2: '#F1E8DB', border: '#E1D3BE', text: '#2C2118', muted: '#7A6756', accent: '#B45309', green: '#15803D' },
+      { id: 9, name: '9. Matcha Studio', mode: 'light', bg: '#F5F7F0', phone: '#F5F7F0', surface: '#FFFFFF', surface2: '#E9EFE0', border: '#D4DEC4', text: '#1F2418', muted: '#626B53', accent: '#4D7C0F', green: '#0F766E' },
+      { id: 10, name: '10. Rose Quartz', mode: 'light', bg: '#FBF5F6', phone: '#FBF5F6', surface: '#FFFFFF', surface2: '#F3E6E9', border: '#E6CFD5', text: '#2A1A22', muted: '#7A5F6B', accent: '#BE185D', green: '#0D9488' },
+      { id: 11, name: '11. Midnight Indigo', mode: 'dark', bg: '#0F1117', phone: '#161922', surface: '#1E2230', surface2: '#262B3D', border: '#2E3449', text: '#F3F4F6', muted: '#9CA3AF', accent: '#6366F1', green: '#10B981' },
+      { id: 12, name: '12. Obsidian Emerald', mode: 'dark', bg: '#0C1210', phone: '#101815', surface: '#16201C', surface2: '#1E2C27', border: '#273832', text: '#ECFDF5', muted: '#8CA89C', accent: '#10B981', green: '#34D399' },
+      { id: 13, name: '13. Slate & Amber', mode: 'dark', bg: '#111318', phone: '#151820', surface: '#1C1F27', surface2: '#252935', border: '#313645', text: '#F8FAFC', muted: '#94A3B8', accent: '#F59E0B', green: '#22C55E' },
+      { id: 14, name: '14. Abyssal Teal', mode: 'dark', bg: '#0B1418', phone: '#0E1B21', surface: '#132329', surface2: '#1B3038', border: '#24404A', text: '#F0FDFA', muted: '#89A9B3', accent: '#14B8A6', green: '#2DD4BF' },
+      { id: 15, name: '15. Carbon Minimal', mode: 'dark', bg: '#121212', phone: '#171717', surface: '#1E1E1E', surface2: '#292929', border: '#353535', text: '#F4F4F5', muted: '#A1A1AA', accent: '#3B82F6', green: '#22C55E' },
+      { id: 16, name: '16. Twilight Plum', mode: 'dark', bg: '#13101B', phone: '#181423', surface: '#211B2E', surface2: '#2C243D', border: '#3A3050', text: '#F5F3FF', muted: '#A39BB8', accent: '#A78BFA', green: '#34D399' },
+      { id: 17, name: '17. Deep Espresso', mode: 'dark', bg: '#171310', phone: '#1E1915', surface: '#251F1A', surface2: '#312922', border: '#40362D', text: '#FAF5F0', muted: '#AD9E91', accent: '#EA580C', green: '#22C55E' },
+      { id: 18, name: '18. Storm Blue', mode: 'dark', bg: '#0D1520', phone: '#111B29', surface: '#162233', surface2: '#1E2E44', border: '#2A3F5C', text: '#F0F9FF', muted: '#8EA7C2', accent: '#38BDF8', green: '#10B981' },
+      { id: 19, name: '19. Forest Night', mode: 'dark', bg: '#0E1411', phone: '#121A16', surface: '#18231D', surface2: '#213028', border: '#2C3F35', text: '#F7FEE7', muted: '#95AA9E', accent: '#84CC16', green: '#22C55E' },
+      { id: 20, name: '20. Graphite Rose', mode: 'dark', bg: '#141115', phone: '#1A161C', surface: '#221C24', surface2: '#2E2631', border: '#3D3241', text: '#FFF1F2', muted: '#AD9BAE', accent: '#F43F5E', green: '#10B981' }
+    ];
+    let activeThemeId = 11;
+
+    function applyTheme(id) {
+      const t = themes.find(x => x.id === id) || themes[10];
+      activeThemeId = t.id;
+      const r = document.documentElement.style;
+      r.setProperty('--bg', t.bg);
+      r.setProperty('--phone-bg', t.phone);
+      r.setProperty('--surface', t.surface);
+      r.setProperty('--surface-2', t.surface2);
+      r.setProperty('--border', t.border);
+      r.setProperty('--text', t.text);
+      r.setProperty('--muted', t.muted);
+      r.setProperty('--accent', t.accent);
+      r.setProperty('--green', t.green);
+      document.querySelector('.bottom-nav').style.background = t.mode === 'light' ? '#FFFFFF' : '#131620';
+      document.body.style.background = t.mode === 'light'
+        ? `linear-gradient(160deg, ${t.surface2} 0%, ${t.bg} 100%)`
+        : `radial-gradient(circle at top, ${t.surface} 0%, #0b0d13 70%)`;
+      renderSettings();
+      showToast(`Theme: ${t.name}`);
+    }
+
+    const wallpapers = [
+      { id: 'none', name: 'None', css: 'none' },
+      { id: 'aurora', name: 'Aurora', css: 'radial-gradient(circle at 20% 20%, #6366f1 0%, transparent 50%), radial-gradient(circle at 80% 30%, #10b981 0%, transparent 45%), radial-gradient(circle at 50% 90%, #38bdf8 0%, transparent 55%)' },
+      { id: 'dawn', name: 'Dawn', css: 'linear-gradient(160deg, #f59e0b 0%, #ec4899 55%, #6366f1 100%)' },
+      { id: 'ocean', name: 'Ocean', css: 'linear-gradient(180deg, #0ea5e9 0%, #0f766e 60%, #0c4a6e 100%)' },
+      { id: 'dots', name: 'Dots', css: 'radial-gradient(#94a3b8 1.2px, transparent 1.2px) 0 0 / 16px 16px' },
+      { id: 'grid', name: 'Grid', css: 'linear-gradient(to right, rgba(148,163,184,0.35) 1px, transparent 1px) 0 0 / 20px 20px, linear-gradient(to bottom, rgba(148,163,184,0.35) 1px, transparent 1px) 0 0 / 20px 20px' },
+      { id: 'moss', name: 'Forest', css: 'radial-gradient(circle at 85% 15%, #22c55e 0%, transparent 45%), linear-gradient(180deg, #14532d 0%, #052e16 100%)' },
+      { id: 'sunset', name: 'Plum', css: 'linear-gradient(145deg, #a78bfa 0%, #f43f5e 60%, #4c1d95 100%)' }
+    ];
+    let activeWallpaperId = 'none';
+
+    function applyWallpaper(id, customDataUrl) {
+      const layer = document.getElementById('wallpaperLayer');
+      if (customDataUrl) {
+        activeWallpaperId = 'custom';
+        layer.style.background = `url(${customDataUrl}) center/cover no-repeat`;
+        showToast('Custom wallpaper applied');
+      } else {
+        const w = wallpapers.find(x => x.id === id) || wallpapers[0];
+        activeWallpaperId = w.id;
+        layer.style.background = w.css === 'none' ? 'none' : w.css;
+        showToast(`Wallpaper: ${w.name}`);
+      }
+      renderSettings();
+    }
+
+    function setWallpaperOpacity(val) {
+      document.getElementById('wallpaperLayer').style.opacity = (Number(val) / 100).toFixed(2);
+    }
+
+    function handleWallpaperUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => applyWallpaper('custom', e.target.result);
+      reader.readAsDataURL(file);
+    }
+
+    function renderSettings() {
+      const wpGrid = document.getElementById('wallpaperGrid');
+      if (wpGrid) {
+        wpGrid.innerHTML = wallpapers.map(w => `
+          <button class="wp-chip ${activeWallpaperId === w.id ? 'active' : ''}"
+            style="background:${w.css === 'none' ? 'var(--surface-2)' : w.css};"
+            onclick="applyWallpaper('${w.id}')">
+            <span>${w.name}</span>
+          </button>
+        `).join('');
+      }
+      const grid = document.getElementById('themeGrid');
+      if (grid) {
+        grid.innerHTML = themes.map(t => `
+          <button class="theme-chip ${activeThemeId === t.id ? 'active' : ''}" onclick="applyTheme(${t.id})">
+            <span class="theme-swatch" style="background:linear-gradient(135deg, ${t.bg} 50%, ${t.accent} 50%);"></span>
+            <span>${t.name}</span>
+          </button>
+        `).join('');
+      }
+      const providers = ['Google Gemini', 'OpenAI', 'Anthropic Claude'];
+      document.getElementById('providerList').innerHTML = providers.map(p => `
+        <div class="row" style="padding:8px 0;border-bottom:1px solid var(--border);">
+          <div>
+            <div style="font-size:13px;font-weight:600;">${p}</div>
+            <div class="muted">${activeProvider === p ? 'Active • SecureStore connected' : 'Tap to activate'}</div>
+          </div>
+          <button class="btn btn-sm ${activeProvider === p ? 'btn-green' : 'btn-ghost'}" onclick="activeProvider='${p}';renderSettings();showToast('Switched to ${p}')">${activeProvider === p ? 'Active' : 'Use'}</button>
+        </div>
+      `).join('');
+      const trash = tasks.filter(t => t.deletedAt).length;
+      document.getElementById('trashCount').textContent = `${trash} deleted item(s) (recoverable)`;
+    }
+
+    renderTasks();
+    renderGoals();
+    renderReview();
+    renderChat();
+    renderSettings();
+    updateSyncBadge();
+  </script>
+</body>
+
+</html>
