@@ -59,7 +59,7 @@ export default function App() {
 
   const [chatInput, setChatInput] = useState('');
   const [attachments, setAttachments] = useState<AiAttachment[]>([]);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<Array<ChatMessage & { pendingActions?: Array<{ id?: string; title?: string; bucket?: TimeBucket; priority?: Priority; scheduled_start?: string; estimated_minutes?: number }>; proposalStatus?: 'pending' | 'applied' | 'dismissed' }>>([]);
 
   const pickImage = async (useCamera: boolean) => {
     try {
@@ -433,16 +433,16 @@ export default function App() {
     const userMsgId = `u-${Date.now()}`;
     setMessages((prev) => [...prev, { id: userMsgId, role: 'user', content: text, created_at: new Date().toISOString() }]);
 
-    const summary = activeTasks.length
-      ? activeTasks.map((t) => `- ${t.title} (${t.priority}, ${t.status})`).join('\n')
-      : '(no tasks yet)';
+    const summary = todayTasks.length
+      ? todayTasks.map((t) => `- ${t.title} (${t.priority}, ${t.status}, ${t.time_bucket}${t.scheduled_start ? ' ' + t.scheduled_start : ''})`).join('\n')
+      : '(no tasks for today yet)';
     const recentHistory = messages
       .slice(-10)
       .map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`)
       .join('\n');
     const prompt = `You are DayFlow AI, a warm, concise daily planning assistant. The user is chatting casually.
 Today's context: ${contextNote || 'none'}
-Current tasks:
+Current tasks for today:
 ${summary}
 
 Recent conversation:
@@ -450,11 +450,11 @@ ${recentHistory || '(none)'}
 
 User says: "${text}"
 Relate past conversation and current tasks where helpful. Reply conversationally in 2-4 sentences.
-IMPORTANT: Whenever you propose adding or scheduling tasks for today (or say you added/scheduled them), you MUST append a single JSON block at the very end in this exact format so the app actually creates them:
+IMPORTANT: Whenever the user shares their current situation or asks to plan, re-order, or re-schedule tasks, explain your suggestion clearly and append a single JSON block at the very end in this exact format so the app can ask for the user's APPROVAL before applying it:
 \`\`\`json
-{"actions":[{"title":"Short task title","bucket":"morning","priority":"high","estimated_minutes":30}]}
+{"actions":[{"title":"Exact existing or new task title","bucket":"morning","priority":"high","scheduled_start":"09:30","estimated_minutes":30}]}
 \`\`\`
-Valid buckets: morning, afternoon, evening. Valid priorities: critical, high, medium, low. Do NOT claim a task was added without including the JSON block.`;
+Valid buckets: morning, afternoon, evening. Valid priorities: critical, high, medium, low. Do NOT claim the changes are already applied — tell the user to tap Approve to apply them.`;
 
     const currentAttachments = [...attachments];
     setAttachments([]);
@@ -463,49 +463,16 @@ Valid buckets: morning, afternoon, evening. Valid priorities: critical, high, me
       aiRes.text?.trim() ||
       (aiRes.error
         ? `AI error (${selectedModel}): ${aiRes.error}`
-        : `I heard you! You currently have ${activeTasks.length} task(s) planned. Tell me when you want me to turn this into a concrete task or priority plan.`);
+        : `I heard you! You currently have ${todayTasks.length} task(s) planned today.`);
 
-    let receipt: ChatMessage['receipt'];
+    let pendingActions: Array<{ title?: string; bucket?: TimeBucket; priority?: Priority; scheduled_start?: string; estimated_minutes?: number }> | undefined;
     const jsonMatch = replyText.match(/```json\s*([\s\S]*?)```/i);
     if (jsonMatch) {
       try {
         const parsed = JSON.parse(jsonMatch[1]);
-        const actions: Array<{ title?: string; bucket?: TimeBucket; priority?: Priority; estimated_minutes?: number }> =
-          Array.isArray(parsed?.actions) ? parsed.actions : [];
+        const actions = Array.isArray(parsed?.actions) ? parsed.actions : [];
         if (actions.length > 0) {
-          const before = tasks.map((t) => ({ ...t }));
-          const now = new Date().toISOString();
-          const created: Task[] = actions
-            .filter((a) => a?.title && typeof a.title === 'string')
-            .map((a, i) => ({
-              id: `ai-${Date.now()}-${i}`,
-              user_id: 'default',
-              title: a.title!.trim(),
-              description: '',
-              date: TODAY,
-              time_bucket: (['morning', 'afternoon', 'evening'].includes(String(a.bucket)) ? a.bucket : 'afternoon') as TimeBucket,
-              scheduled_start: null,
-              estimated_minutes: Number(a.estimated_minutes) > 0 ? Number(a.estimated_minutes) : 30,
-              priority: (['critical', 'high', 'medium', 'low'].includes(String(a.priority)) ? a.priority : 'medium') as Priority,
-              priority_reason: 'Added by AI Chat',
-              status: 'todo',
-              position: tasks.length + i,
-              goal_id: null,
-              recurrence: 'none',
-              is_break: false,
-              original_date: TODAY,
-              rollover_count: 0,
-              created_at: now,
-              updated_at: now,
-              deleted_at: null,
-            }));
-          if (created.length > 0) {
-            const nextTasks = [...tasks, ...created];
-            setTasks(nextTasks);
-            triggerSync(nextTasks);
-            receipt = { label: `Added ${created.length} task(s) to schedule`, before };
-            showToast(`Added ${created.length} task(s)`);
-          }
+          pendingActions = actions.filter((a: { title?: string }) => a?.title && typeof a.title === 'string');
         }
         replyText = replyText.replace(/```json\s*[\s\S]*?```/i, '').trim();
       } catch {
@@ -515,8 +482,86 @@ Valid buckets: morning, afternoon, evening. Valid priorities: critical, high, me
 
     setMessages((prev) => [
       ...prev,
-      { id: `a-${Date.now() + 1}`, role: 'assistant', content: replyText, receipt, created_at: new Date().toISOString() },
+      {
+        id: `a-${Date.now() + 1}`,
+        role: 'assistant',
+        content: replyText,
+        pendingActions,
+        proposalStatus: pendingActions?.length ? 'pending' : undefined,
+        created_at: new Date().toISOString(),
+      },
     ]);
+  };
+
+  const approveProposal = (msgId: string) => {
+    const target = messages.find((m) => m.id === msgId);
+    if (!target?.pendingActions?.length || target.proposalStatus !== 'pending') return;
+    const before = tasks.map((t) => ({ ...t }));
+    const now = new Date().toISOString();
+    const nextTasks = tasks.map((t) => ({ ...t }));
+    let updated = 0;
+    let added = 0;
+
+    target.pendingActions.forEach((a, i) => {
+      if (!a.title) return;
+      const match = nextTasks.find(
+        (t) => !t.deleted_at && t.date === TODAY && t.title.toLowerCase() === a.title!.trim().toLowerCase()
+      );
+      const bucket = (['morning', 'afternoon', 'evening'].includes(String(a.bucket)) ? a.bucket : 'afternoon') as TimeBucket;
+      const priority = (['critical', 'high', 'medium', 'low'].includes(String(a.priority)) ? a.priority : 'medium') as Priority;
+      if (match) {
+        match.time_bucket = bucket;
+        match.priority = priority;
+        if (a.scheduled_start) match.scheduled_start = a.scheduled_start;
+        if (Number(a.estimated_minutes) > 0) match.estimated_minutes = Number(a.estimated_minutes);
+        match.position = i;
+        match.updated_at = now;
+        updated++;
+      } else {
+        nextTasks.push({
+          id: `ai-${Date.now()}-${i}`,
+          user_id: 'default',
+          title: a.title.trim(),
+          description: '',
+          date: TODAY,
+          time_bucket: bucket,
+          scheduled_start: a.scheduled_start || null,
+          estimated_minutes: Number(a.estimated_minutes) > 0 ? Number(a.estimated_minutes) : 30,
+          priority,
+          priority_reason: 'Approved from AI suggestion',
+          status: 'todo',
+          position: nextTasks.length + i,
+          goal_id: null,
+          recurrence: 'none',
+          is_break: false,
+          original_date: TODAY,
+          rollover_count: 0,
+          created_at: now,
+          updated_at: now,
+          deleted_at: null,
+        });
+        added++;
+      }
+    });
+
+    setTasks(nextTasks);
+    triggerSync(nextTasks);
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === msgId
+          ? {
+              ...m,
+              proposalStatus: 'applied',
+              receipt: { label: `Applied (${updated} updated, ${added} added)`, before },
+            }
+          : m
+      )
+    );
+    showToast(`Applied: ${updated} updated, ${added} added`);
+  };
+
+  const dismissProposal = (msgId: string) => {
+    setMessages((prev) => prev.map((m) => (m.id === msgId ? { ...m, proposalStatus: 'dismissed' } : m)));
   };
 
   const undoChat = (msgId: string) => {
@@ -754,8 +799,8 @@ Return ONLY a fenced JSON block in this exact format:
 \`\`\`
 Valid priorities: critical, high, medium, low. Valid buckets: morning, afternoon, evening.`;
                   const currentAttachments = [...attachments];
-    setAttachments([]);
-    const aiRes = await callDirectAi(aiConfig, prompt, selectedModel, thinkingEffort, currentAttachments);
+                  setAttachments([]);
+                  const aiRes = await callDirectAi(aiConfig, prompt, selectedModel, thinkingEffort, currentAttachments);
                   let parsedTasks: Array<{ title: string; priority: Priority; estimatedMinutes: number; bucket: TimeBucket }> | null = null;
                   if (aiRes.text) {
                     const match = aiRes.text.match(/```json\s*([\s\S]*?)```/i) || [null, aiRes.text];
@@ -947,6 +992,21 @@ Valid priorities: critical, high, medium, low. Valid buckets: morning, afternoon
                 ]}
               >
                 <Text style={{ color: m.role === 'user' ? '#fff' : theme.text, fontSize: 13 }}>{m.content}</Text>
+                {m.pendingActions && m.proposalStatus === 'pending' && (
+                  <View style={{ marginTop: 8, paddingTop: 6, borderTopWidth: 1, borderTopColor: theme.border }}>
+                    <Text style={{ color: theme.muted, fontSize: 11, marginBottom: 6 }}>
+                      Proposed {m.pendingActions.length} change(s) — waiting for your approval:
+                    </Text>
+                    <View style={{ flexDirection: 'row', gap: 6 }}>
+                      <TouchableOpacity onPress={() => approveProposal(m.id)} style={[styles.btnSm, { flex: 1, alignItems: 'center', backgroundColor: theme.green }]}>
+                        <Text style={{ color: '#fff', fontSize: 11.5, fontWeight: '700' }}>✅ Approve & Apply</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity onPress={() => dismissProposal(m.id)} style={[styles.btnSm, { backgroundColor: theme.surface2 }]}>
+                        <Text style={{ color: theme.muted, fontSize: 11.5, fontWeight: '700' }}>Dismiss</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                )}
                 {m.receipt && (
                   <View style={[styles.row, { marginTop: 8, paddingTop: 6, borderTopWidth: 1, borderTopColor: theme.border }]}>
                     <Text style={{ color: theme.muted, fontSize: 11, flex: 1 }}>
