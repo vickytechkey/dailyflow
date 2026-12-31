@@ -173,10 +173,10 @@ export default function App() {
     setTimeout(() => setToast(null), 2000);
   };
 
-  const triggerPull = async () => {
+  const triggerPull = async (forceFull = true) => {
     if (!syncSettings.cloudBackupEnabled) return;
     setSyncStatus('syncing');
-    const res = await pullSync(syncSettings);
+    const res = await pullSync(syncSettings, forceFull);
     if (res.ok) {
       if (res.tasks?.length) setTasks(res.tasks);
       if (res.goals?.length) setGoals(res.goals);
@@ -1029,7 +1029,7 @@ Valid priorities: critical, high, medium, low. Valid buckets: morning, afternoon
                     <TouchableOpacity onPress={() => triggerSync()} style={[styles.btnSm, { flex: 1, alignItems: 'center', backgroundColor: theme.green }]}>
                       <Text style={{ color: '#fff', fontSize: 11.5, fontWeight: '700' }}>⬆️ Push Now</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity onPress={triggerPull} style={[styles.btnSm, { flex: 1, alignItems: 'center', backgroundColor: theme.accent }]}>
+                    <TouchableOpacity onPress={() => triggerPull(true)} style={[styles.btnSm, { flex: 1, alignItems: 'center', backgroundColor: theme.accent }]}>
                       <Text style={{ color: '#fff', fontSize: 11.5, fontWeight: '700' }}>⬇️ Pull Tasks</Text>
                     </TouchableOpacity>
                   </View>

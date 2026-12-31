@@ -25,11 +25,14 @@ export async function pushSync(
 }
 
 export async function pullSync(
-  settings: SyncSettings
+  settings: SyncSettings,
+  forceFull = false
 ): Promise<{ ok: boolean; goals?: Goal[]; tasks?: Task[]; serverTime?: string; error?: string }> {
   if (!settings.cloudBackupEnabled || !settings.serverUrl) return { ok: false, error: 'Cloud backup disabled' };
   try {
-    const since = encodeURIComponent(settings.lastSyncedAt || '1970-01-01T00:00:00Z');
+    const since = encodeURIComponent(
+      forceFull ? '1970-01-01T00:00:00Z' : settings.lastSyncedAt || '1970-01-01T00:00:00Z'
+    );
     const res = await fetch(`${settings.serverUrl.replace(/\/$/, '')}/api/sync/pull?since=${since}`, {
       headers: settings.authToken ? { Authorization: `Bearer ${settings.authToken}` } : {},
     });
