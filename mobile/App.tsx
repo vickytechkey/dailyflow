@@ -277,16 +277,18 @@ export default function App() {
   };
 
   const activeTasks = useMemo(() => tasks.filter((t) => !t.deleted_at), [tasks]);
+  const todayTasks = useMemo(() => activeTasks.filter((t) => t.date === TODAY), [activeTasks]);
+  const upcomingCount = activeTasks.length - todayTasks.length;
   const trashCount = useMemo(() => tasks.filter((t) => !!t.deleted_at).length, [tasks]);
-  const totalMins = useMemo(() => activeTasks.reduce((s, t) => s + t.estimated_minutes, 0), [activeTasks]);
+  const totalMins = useMemo(() => todayTasks.reduce((s, t) => s + t.estimated_minutes, 0), [todayTasks]);
   const totalHrs = totalMins / 60;
-  const doneCount = activeTasks.filter((t) => t.status === 'done' && !t.is_break).length;
-  const openCount = activeTasks.filter((t) => t.status !== 'done' && !t.is_break).length;
+  const doneCount = todayTasks.filter((t) => t.status === 'done' && !t.is_break).length;
+  const openCount = todayTasks.filter((t) => t.status !== 'done' && !t.is_break).length;
 
   const top3 = useMemo(() => {
     const order: Record<Priority, number> = { critical: 0, high: 1, medium: 2, low: 3 };
-    return [...activeTasks].filter((t) => !t.is_break).sort((a, b) => order[a.priority] - order[b.priority]).slice(0, 3);
-  }, [activeTasks]);
+    return [...todayTasks].filter((t) => !t.is_break).sort((a, b) => order[a.priority] - order[b.priority]).slice(0, 3);
+  }, [todayTasks]);
 
   const addTask = () => {
     const title = newTitle.trim();
@@ -669,7 +671,7 @@ Valid buckets: morning, afternoon, evening. Valid priorities: critical, high, me
             </View>
 
             {(['morning', 'afternoon', 'evening'] as TimeBucket[]).map((bucket) => {
-              const list = activeTasks.filter((t) => t.time_bucket === bucket);
+              const list = todayTasks.filter((t) => t.time_bucket === bucket);
               if (!list.length) return null;
               return (
                 <View key={bucket} style={{ marginTop: 6 }}>
@@ -714,7 +716,7 @@ Valid buckets: morning, afternoon, evening. Valid priorities: critical, high, me
               <Text style={{ color: theme.muted, fontSize: 12 }}>
                 {doneCount > 0
                   ? `Great progress — ${doneCount} win(s) today! Review remaining ${openCount} open loop(s) before resting.`
-                  : `${doneCount} done • ${openCount} open. Completed wins are celebrated here at day end.`}
+                  : `${doneCount} done • ${openCount} open today.${upcomingCount > 0 ? ` (${upcomingCount} upcoming task(s) scheduled for future dates.)` : ''}`}
               </Text>
             </View>
           </>
