@@ -45,7 +45,7 @@ export default function App() {
 
   const [tasks, setTasks] = useState<Task[]>([]);
   const [goals, setGoals] = useState<Goal[]>([]);
-  const [reviewItems, setReviewItems] = useState<Array<{ id: string; title: string; slipped: number; priority: Priority; mins: number; checked: boolean }>>([]);
+  const [selectedReviewIds, setSelectedReviewIds] = useState<Record<string, boolean>>({});
 
   const [newTitle, setNewTitle] = useState('');
   const [selectedDate, setSelectedDate] = useState(TODAY);
@@ -278,7 +278,15 @@ export default function App() {
 
   const activeTasks = useMemo(() => tasks.filter((t) => !t.deleted_at), [tasks]);
   const todayTasks = useMemo(() => activeTasks.filter((t) => t.date === TODAY), [activeTasks]);
-  const upcomingCount = activeTasks.length - todayTasks.length;
+  const previousUncompleted = useMemo(
+    () => activeTasks.filter((t) => t.date < TODAY && t.status !== 'done' && t.status !== 'dropped' && !t.is_break),
+    [activeTasks]
+  );
+  const previousCompletedCount = useMemo(
+    () => activeTasks.filter((t) => t.date < TODAY && t.status === 'done' && !t.is_break).length,
+    [activeTasks]
+  );
+  const upcomingCount = activeTasks.filter((t) => t.date > TODAY).length;
   const trashCount = useMemo(() => tasks.filter((t) => !!t.deleted_at).length, [tasks]);
   const totalMins = useMemo(() => todayTasks.reduce((s, t) => s + t.estimated_minutes, 0), [todayTasks]);
   const totalHrs = totalMins / 60;
@@ -914,53 +922,58 @@ Valid priorities: critical, high, medium, low. Valid buckets: morning, afternoon
         {tab === 'review' && (
           <>
             <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-              <Text style={[styles.sectionTitle, { color: theme.text }]}>Yesterday Planned vs Completed</Text>
-              <Text style={{ color: theme.muted, fontSize: 13 }}>No unfinished rollover items yet.</Text>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>Previous Days Planned vs Completed</Text>
+              <Text style={{ color: theme.green, fontSize: 13, fontWeight: '600' }}>✅ {previousCompletedCount} Completed</Text>
+              <Text style={{ color: previousUncompleted.length > 0 ? theme.amber : theme.muted, fontSize: 13, fontWeight: '600', marginTop: 4 }}>
+                🔄 {previousUncompleted.length} Uncompleted / Rolled Over
+              </Text>
             </View>
-            {reviewItems.map((r, idx) => (
-              <TouchableOpacity
-                key={r.id}
-                onPress={() => setReviewItems((prev) => prev.map((x, i) => (i === idx ? { ...x, checked: !x.checked } : x)))}
-                style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}
-              >
-                <Text style={{ color: theme.text, fontSize: 13.5, fontWeight: '600' }}>
-                  {r.checked ? '☑️ ' : '⬜ '}
-                  {r.title}
-                </Text>
-                <Text style={{ color: theme.red, fontSize: 11, marginTop: 4 }}>Slipped {r.slipped} days • Suggested: {r.priority}</Text>
-              </TouchableOpacity>
-            ))}
+            {previousUncompleted.length === 0 ? (
+              <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                <Text style={{ color: theme.muted, fontSize: 13 }}>No uncompleted tasks from previous days.</Text>
+              </View>
+            ) : (
+              previousUncompleted.map((t) => {
+                const isChecked = selectedReviewIds[t.id] ?? true;
+                return (
+                  <TouchableOpacity
+                    key={t.id}
+                    onPress={() => setSelectedReviewIds((prev) => ({ ...prev, [t.id]: !isChecked }))}
+                    style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                  >
+                    <Text style={{ color: theme.text, fontSize: 13.5, fontWeight: '600' }}>
+                      {isChecked ? '☑️ ' : '⬜ '}
+                      {t.title}
+                    </Text>
+                    <Text style={{ color: theme.red, fontSize: 11, marginTop: 4 }}>
+                      From {t.date} • {t.priority} • {t.estimated_minutes}m
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })
+            )}
             <TouchableOpacity
               onPress={() => {
-                const chosen = reviewItems.filter((r) => r.checked);
+                const chosen = previousUncompleted.filter((t) => selectedReviewIds[t.id] ?? true);
+                if (!chosen.length) return showToast('Select at least one task');
                 const now = new Date().toISOString();
-                const added: Task[] = chosen.map((r, i) => ({
-                  id: `rv-${Date.now()}-${i}`,
-                  user_id: 'default',
-                  title: r.title,
-                  description: '',
-                  date: TODAY,
-                  time_bucket: 'morning',
-                  scheduled_start: null,
-                  estimated_minutes: r.mins,
-                  priority: r.priority,
-                  priority_reason: 'Carried over from yesterday review',
-                  status: 'todo',
-                  position: tasks.length + i,
-                  goal_id: null,
-                  recurrence: 'none',
-                  is_break: false,
-                  original_date: TODAY,
-                  rollover_count: r.slipped,
-                  created_at: now,
-                  updated_at: now,
-                  deleted_at: null,
-                }));
-                const nextList = [...tasks, ...added];
+                const chosenIds = new Set(chosen.map((c) => c.id));
+                const nextList = tasks.map((t) =>
+                  chosenIds.has(t.id)
+                    ? {
+                        ...t,
+                        date: TODAY,
+                        time_bucket: 'morning' as TimeBucket,
+                        rollover_count: t.rollover_count + 1,
+                        priority_reason: `Carried over from ${t.date}`,
+                        updated_at: now,
+                      }
+                    : t
+                );
                 setTasks(nextList);
-                setReviewItems((prev) => prev.filter((r) => !r.checked));
+                setSelectedReviewIds({});
                 triggerSync(nextList);
-                showToast(`Applied ${chosen.length} suggestion(s)`);
+                showToast(`Moved ${chosen.length} task(s) to Today`);
               }}
               style={[styles.btn, { backgroundColor: theme.accent, alignItems: 'center' }]}
             >
